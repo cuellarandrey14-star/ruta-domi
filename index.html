@@ -169,7 +169,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => '$' + Math.round(v||0).toLocaleString('es-CO');
 const ls = {get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
-const KEY='rutadomi.key', DATA='rutadomi.v2', GEO='rutadomi.geo';
+const KEY='rutadomi.key', DATA='rutadomi.v3', GEO='rutadomi.geo3';
 const BOG = {s:4.45, n:4.85, w:-74.25, e:-73.98}; // caja aproximada de Bogotá
 const DEMO = {origin:{addr:'Calle 53 # 13-40'}, ret:true, orders:[
   ['Ana, apto 302','Carrera 7 # 45-20',18000,'ce'],['Droguería La 60','Calle 60 # 9-15',42000,'pg'],
@@ -179,6 +179,10 @@ const DEMO = {origin:{addr:'Calle 53 # 13-40'}, ret:true, orders:[
 ].map(([name,addr,val,pay],i)=>({id:'d'+i,name,addr,val,pay,done:false}))};
 
 let S = ls.get(DATA);
+if(!S){ // versión anterior: conservar pedidos pero volver a ubicarlos con la búsqueda mejorada
+  S = ls.get('rutadomi.v2');
+  if(S && Array.isArray(S.orders)) [S.origin, ...S.orders].forEach(x => { if(x){ delete x.lat; delete x.lng; delete x.approx; delete x.fail; } });
+}
 if(!S || !Array.isArray(S.orders)) S = JSON.parse(JSON.stringify(DEMO));
 if(!S.origin || typeof S.origin !== 'object') S.origin = {addr:''};
 const cache = ls.get(GEO) || {};
@@ -211,17 +215,50 @@ function initMap(){
   lastCount = -1; render(); geocodeAll();
 }
 const norm = a => a.trim().toLowerCase().replace(/\s+/g,' ');
+// Nomenclatura de Bogotá: "Calle 53 # 13-40" -> número de calle (negativo si es Sur).
+// Sirve para revisar lo que devuelve Google: la latitud crece casi en línea recta con el número de calle.
+const nz = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/n[°º]|\bno\.|\bnumero\b|\bnro\.?/g,'#');
+const RE = /\b(avenida calle|av\.? calle|ac|calle|cll|clle|cl|diagonal|diag|dg|avenida carrera|av\.? carrera|ak|carrera|cra|kra|kr|cr|transversal|trans|tv)\.?\s*(\d+)\s*([a-z](?![a-z]))?\s*(bis)?\s*([a-z](?![a-z]))?(?:\s*(?:sur|este))?\s*#?\s*(\d+)\s*([a-z](?![a-z]))?\s*(bis)?\s*([a-z](?![a-z]))?\s*[-–]\s*(\d+)/;
+function calleOf(a){
+  const s = nz(a||''), m = s.match(RE); if(!m) return null;
+  const isC = /^(avenida calle|av\.? calle|ac|calle|cll|clle|cl|diagonal|diag|dg)$/.test(m[1]);
+  let C = isC ? +m[2] + (m[3]?0.3:0) : +m[6] + (m[7]?0.3:0) + Math.min(+m[10],95)/100;
+  return /\bsur\b/.test(s) ? -C : C;
+}
+const latOfCalle = C => 4.5935 + C*0.000905; // aprox: Calle 26 ≈ 4.617, Calle 100 ≈ 4.684
+const TOL = 0.012; // unas 13 cuadras de tolerancia
+async function ask(address){
+  try{
+    const {results} = await geocoder.geocode({address, region:'co', componentRestrictions:{country:'CO'},
+      bounds: new google.maps.LatLngBounds({lat:BOG.s,lng:BOG.w},{lat:BOG.n,lng:BOG.e})});
+    return results || [];
+  }catch(e){ return []; }
+}
 async function geocode(addr){
   const k = norm(addr); if(cache[k]) return cache[k];
-  try{
-    const {results} = await geocoder.geocode({address: addr + ', Bogotá, Colombia', region:'co', componentRestrictions:{country:'CO'}});
-    if(!results || !results.length) return null;
-    const r = results[0], l = r.geometry.location, lat = l.lat(), lng = l.lng();
-    const inside = lat>BOG.s && lat<BOG.n && lng>BOG.w && lng<BOG.e;
-    const exact = ['ROOFTOP','RANGE_INTERPOLATED'].includes(r.geometry.location_type) && !r.partial_match;
-    const g = {lat, lng, approx: !(inside && exact), found: r.formatted_address};
-    cache[k] = g; ls.set(GEO, cache); return g;
-  }catch(e){ return null; }
+  const C = calleOf(addr), want = C == null ? null : latOfCalle(C);
+  const base = addr.trim();
+  const variants = [...new Set([
+    base,
+    base.replace(/\s*#\s*/, ' #'),
+    base.replace(/\s*#\s*/, ' No. '),
+    base.replace(/^\s*calle\b/i, 'Cl.').replace(/^\s*carrera\b/i, 'Cra.').replace(/\s*#\s*/, ' #')
+  ])].map(v => v + ', Bogotá, Colombia');
+  let best = null;
+  for(const v of variants){
+    for(const r of (await ask(v)).slice(0,3)){
+      const l = r.geometry.location, lat = l.lat(), lng = l.lng();
+      const inside = lat>BOG.s && lat<BOG.n && lng>BOG.w && lng<BOG.e;
+      const exact = ['ROOFTOP','RANGE_INTERPOLATED'].includes(r.geometry.location_type) && !r.partial_match;
+      const off = want == null ? 0 : Math.abs(lat - want);
+      const score = off + (inside?0:1) + (exact?0:0.005);
+      if(!best || score < best.score) best = {lat, lng, score, approx: !(inside && exact && off <= TOL), found: r.formatted_address};
+    }
+    if(best && !best.approx) break; // ya cuadra con la nomenclatura: no gastar más consultas
+  }
+  if(!best) return null;
+  const g = {lat:best.lat, lng:best.lng, approx:best.approx, found:best.found};
+  cache[k] = g; ls.set(GEO, cache); return g;
 }
 let busy = false;
 async function geocodeAll(){
@@ -279,10 +316,12 @@ function render(refit){
   const ok = S.orders.filter(x => x.lat != null);
   const fail = [S.origin, ...S.orders].filter(x => x.addr && x.fail);
   const approx = S.orders.filter(x => x.lat != null && x.approx);
+  const originBad = S.origin.lat != null && S.origin.approx;
   const waiting = geocoder && [S.origin, ...S.orders].some(x => x.addr && x.lat == null && !x.fail);
   $('msgs').innerHTML =
     (waiting ? `<p class="note">Ubicando direcciones...</p>` : '') +
     (fail.length ? `<div class="warn">Google no encontró: ${fail.map(b=>'<b>'+esc(b.addr)+'</b>').join(', ')}. Corrige la dirección (agrega el barrio ayuda) y vuelve a agregarla.</div>` : '') +
+    (originBad ? `<div class="warn"><b>El negocio (N) puede estar mal ubicado.</b> Revisa el cuadro N en el mapa y arrástralo al sitio correcto: si la salida está mal, toda la ruta sale mal.</div>` : '') +
     (approx.length ? `<div class="warn">${approx.length===1?'Una parada quedó':approx.length+' paradas quedaron'} con ubicación aproximada. Revisa ${approx.length===1?'su pin':'sus pines'} en el mapa y arrástralos si están mal.</div>` : '');
   let route=[], kmA=0, kmB=0, stops=[];
   if(o && ok.length){
