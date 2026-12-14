@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta Domi</title>
+<meta name="description" content="Ordena los domicilios en la ruta más corta sobre el mapa de Google y ábrela en Google Maps o Waze.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4d5f75,#9fb2c8);--sky:light-dark(#4fb3e8,#14395a);--line:light-dark(#d8e3ec,#22364d);--card:light-dark(#f4f8fb,#102236);--or:#ff7a1a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:22px;margin-bottom:12px}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+header{background:var(--sky);color:light-dark(#10223a,#eaf4fc)}
+header p{margin:6px 0 0;max-width:62ch}
+.org{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-top:18px}
+.org label{flex:1 1 280px}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:500}
+label{display:block;font-size:14px;font-weight:600}
+input,select,textarea{font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px;margin-top:4px}
+header input{border-color:transparent}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--or)}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+button,.btn{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pri{background:var(--or);border-color:var(--or);color:#1b0d00}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat b{display:block;font:700 clamp(24px,4vw,34px)/1.1 Outfit,system-ui,sans-serif}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hi b{color:var(--or)}
+#map{width:100%;height:clamp(320px,55vh,560px);background:var(--card);border-radius:14px;display:grid;place-items:center;text-align:center;padding:16px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.legs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+ol{list-style:none;margin:0;padding:0}
+.stop{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.num{width:32px;height:32px;border-radius:50%;background:var(--or);color:#1b0d00;font:700 15px Outfit,sans-serif;display:grid;place-items:center}
+.done .num{background:var(--line);color:var(--mute)}
+.done .who{text-decoration:line-through;color:var(--mute)}
+.who{font-weight:600}
+.addr{font-size:14px;color:var(--mute)}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.ce{border-color:var(--or)}
+.tag.ap{background:var(--or);border-color:var(--or);color:#1b0d00}
+.act{display:flex;gap:6px;align-items:center}
+.act a{min-height:40px;padding:6px 10px;font-size:14px}
+.money{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:14px;font-size:15px}
+.money b{font-family:Outfit,sans-serif;font-size:20px}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;background:var(--card);padding:16px;border-radius:14px}
+form .full{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.warn{border:1.5px solid var(--or);border-radius:12px;padding:10px 14px;margin:12px 0;font-size:14px}
+#setup{background:var(--card);border-radius:14px;padding:4px 16px 16px;margin-top:20px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
+#toast button{border-color:var(--bg);color:var(--bg);min-height:36px;padding:4px 12px}
+footer{max-width:1240px;margin:0 auto;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Ruta Domi</h1>
+  <p>Anota los domicilios, la app los ubica en el mapa, los ordena en la ruta más corta y la abre en Google Maps o Waze.</p>
+  <div class="org">
+    <label for="origin">Dirección del negocio (salida)
+      <input id="origin" autocomplete="off" placeholder="Ej: Calle 53 # 13-40">
+    </label>
+    <label class="chk" for="ret"><input type="checkbox" id="ret"> Volver al negocio al final</label>
+  </div>
+</header>
+
+<main class="band">
+  <section>
+    <h2>Ruta sugerida</h2>
+    <div class="stats">
+      <div class="stat"><b id="kmA">0</b><span>km en el orden anotado</span></div>
+      <div class="stat hi"><b id="kmB">0</b><span>km con la ruta sugerida</span></div>
+      <div class="stat"><b id="sav">0%</b><span id="savT">menos recorrido</span></div>
+    </div>
+    <div id="map">Conecta tu clave de Google Maps abajo para ver el mapa.</div>
+    <p class="note">Las líneas unen las paradas en orden; la ruta exacta por calles la da Google Maps al navegar. Si un pin quedó mal, arrástralo al sitio correcto. Kilómetros y minutos son aproximados.</p>
+    <div id="msgs"></div>
+    <div class="legs" id="legs"></div>
+    <ol id="stops"></ol>
+    <div class="money" id="money"></div>
+  </section>
+
+  <section>
+    <h2>Pedidos</h2>
+    <form id="f">
+      <label class="full" for="fa">Dirección
+        <input id="fa" required autocomplete="off" placeholder="Ej: Carrera 15 # 45-10, Chapinero">
+      </label>
+      <label for="fn">Cliente
+        <input id="fn" autocomplete="off" placeholder="Nombre o apto">
+      </label>
+      <label for="fv">Valor ($)
+        <input id="fv" inputmode="numeric" autocomplete="off" placeholder="25000">
+      </label>
+      <label class="full" for="fp">Pago
+        <select id="fp"><option value="ce">Contra entrega (cobrar)</option><option value="pg">Ya pagó</option></select>
+      </label>
+      <button class="pri full" type="submit">Agregar pedido</button>
+    </form>
+    <details>
+      <summary>Pegar varios pedidos a la vez</summary>
+      <p class="note">Uno por línea: dirección ; cliente ; valor. Cliente y valor son opcionales.</p>
+      <textarea id="bulk" rows="5" placeholder="Calle 45 # 13-20 ; Ana ; 18000"></textarea>
+      <div class="row"><button type="button" id="bulkAdd">Agregar todos</button></div>
+    </details>
+    <div id="list"></div>
+    <div class="row">
+      <button type="button" id="clear">Ruta nueva (borrar pedidos)</button>
+      <button type="button" id="demo">Cargar ejemplo</button>
+    </div>
+
+    <details id="setup">
+      <summary>Clave de Google Maps</summary>
+      <p class="note">Pega la clave de Google Cloud (con Maps JavaScript API y Geocoding API activadas). Se guarda solo en este navegador.</p>
+      <label for="key">Clave
+        <input id="key" autocomplete="off" spellcheck="false" placeholder="AIza...">
+      </label>
+      <div class="row"><button type="button" class="pri" id="keySave">Guardar y cargar mapa</button><button type="button" id="keyDel">Borrar clave</button></div>
+      <p class="note" id="keyState"></p>
+    </details>
+  </section>
+</main>
+<footer class="band">Prototipo. Los pedidos se guardan solo en este navegador.</footer>
+<div id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Deshacer</button></div>
+
+<script>
+{
+// ---------- lógica de ruta ----------
+const DETOUR = 1.35; // las calles no son línea recta: factor aproximado sobre la distancia en línea recta
+const R = 6371;
+function dist(a, b){
+  const r = Math.PI/180, dLa = (b.lat-a.lat)*r, dLo = (b.lng-a.lng)*r;
+  const h = Math.sin(dLa/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h))*DETOUR;
+}
+function len(pts, ord, ret){
+  let t = 0; for(let i=1;i<ord.length;i++) t += dist(pts[ord[i-1]], pts[ord[i]]);
+  if(ret && ord.length>1) t += dist(pts[ord[ord.length-1]], pts[ord[0]]);
+  return t;
+}
+function solve(pts, ret){ // pts[0] = negocio
+  const n = pts.length; if(n<3) return [...Array(n).keys()];
+  let ord=[0], left=new Set([...Array(n).keys()].slice(1));
+  while(left.size){ const last=pts[ord[ord.length-1]]; let best=null,bd=Infinity;
+    for(const j of left){ const d=dist(last,pts[j]); if(d<bd){bd=d;best=j} } ord.push(best); left.delete(best); }
+  let better=true;
+  while(better){ better=false;
+    for(let i=1;i<n-1;i++) for(let k=i+1;k<n;k++){
+      const cand=ord.slice(0,i).concat(ord.slice(i,k+1).reverse(), ord.slice(k+1));
+      if(len(pts,cand,ret) < len(pts,ord,ret)-1e-9){ ord=cand; better=true; }
+    } }
+  return ord;
+}
+// ---------- fin lógica ----------
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => '$' + Math.round(v||0).toLocaleString('es-CO');
+const ls = {get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
+const KEY='rutadomi.key', DATA='rutadomi.v2', GEO='rutadomi.geo';
+const BOG = {s:4.45, n:4.85, w:-74.25, e:-73.98}; // caja aproximada de Bogotá
+const DEMO = {origin:{addr:'Calle 53 # 13-40'}, ret:true, orders:[
+  ['Ana, apto 302','Carrera 7 # 45-20',18000,'ce'],['Droguería La 60','Calle 60 # 9-15',42000,'pg'],
+  ['Carlos','Carrera 24 # 39-50',25000,'ce'],['Lucía','Calle 67 # 14-30',31000,'ce'],
+  ['Oficina 501','Carrera 11 # 57-40',15000,'pg'],['Juan','Calle 45 # 19-12',22000,'ce'],
+  ['Marta','Diagonal 40A # 15-08',27000,'ce'],['Pedro','Carrera 13 # 63A-25',19000,'pg']
+].map(([name,addr,val,pay],i)=>({id:'d'+i,name,addr,val,pay,done:false}))};
+
+let S = ls.get(DATA);
+if(!S || !Array.isArray(S.orders)) S = JSON.parse(JSON.stringify(DEMO));
+if(!S.origin || typeof S.origin !== 'object') S.origin = {addr:''};
+const cache = ls.get(GEO) || {};
+const save = () => ls.set(DATA, S);
+let undo = null, map = null, geocoder = null, overlays = [], lastCount = -1;
+
+function toast(msg, prev){
+  undo = prev; $('tmsg').textContent = msg; $('toast').style.display = 'flex';
+  clearTimeout(toast.t); toast.t = setTimeout(()=>{ $('toast').style.display='none'; undo=null; }, 6000);
+}
+$('undo').onclick = () => { if(undo){ S = undo; undo=null; save(); render(true); geocodeAll(); } $('toast').style.display='none'; };
+
+// ---------- Google Maps ----------
+function loadMaps(key){
+  if(!key){ $('setup').open = true; $('keyState').textContent = 'Sin clave: el mapa no se puede cargar.'; return; }
+  if(window.google && window.google.maps){ initMap(); return; }
+  window.gm_authFailure = () => { $('keyState').textContent = 'Google rechazó la clave. Revisa que esté bien copiada, que las dos APIs estén activas y que este sitio esté permitido en la clave.'; $('setup').open = true; };
+  window.__rdInit = initMap;
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&callback=__rdInit&language=es&region=CO&v=weekly';
+  s.async = true; s.onerror = () => { $('keyState').textContent = 'No se pudo cargar Google Maps. Revisa la conexión.'; };
+  document.head.appendChild(s);
+  $('keyState').textContent = 'Cargando mapa...';
+}
+function initMap(){
+  $('map').textContent = '';
+  map = new google.maps.Map($('map'), {center:{lat:4.65,lng:-74.08}, zoom:12, mapTypeControl:false, streetViewControl:false, fullscreenControl:false, clickableIcons:false});
+  geocoder = new google.maps.Geocoder();
+  $('keyState').textContent = 'Mapa conectado.';
+  lastCount = -1; render(); geocodeAll();
+}
+const norm = a => a.trim().toLowerCase().replace(/\s+/g,' ');
+async function geocode(addr){
+  const k = norm(addr); if(cache[k]) return cache[k];
+  try{
+    const {results} = await geocoder.geocode({address: addr + ', Bogotá, Colombia', region:'co', componentRestrictions:{country:'CO'}});
+    if(!results || !results.length) return null;
+    const r = results[0], l = r.geometry.location, lat = l.lat(), lng = l.lng();
+    const inside = lat>BOG.s && lat<BOG.n && lng>BOG.w && lng<BOG.e;
+    const exact = ['ROOFTOP','RANGE_INTERPOLATED'].includes(r.geometry.location_type) && !r.partial_match;
+    const g = {lat, lng, approx: !(inside && exact), found: r.formatted_address};
+    cache[k] = g; ls.set(GEO, cache); return g;
+  }catch(e){ return null; }
+}
+let busy = false;
+async function geocodeAll(){
+  if(!geocoder || busy) return; busy = true;
+  const todo = [S.origin, ...S.orders].filter(x => x.addr && x.lat == null && !x.fail);
+  for(const x of todo){
+    const g = await geocode(x.addr);
+    if(g){ Object.assign(x, {lat:g.lat, lng:g.lng, approx:g.approx}); } else x.fail = true;
+    save(); render();
+  }
+  busy = false;
+}
+function makeIcon(text, color){
+  return {path: google.maps.SymbolPath.CIRCLE, scale: 15, fillColor: color, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, labelOrigin: new google.maps.Point(0,0), _t: text};
+}
+function drawMap(stops){
+  if(!map) return;
+  overlays.forEach(o => o.setMap(null)); overlays = [];
+  const pts = [];
+  const add = (x, label, color, isOrigin) => {
+    const m = new google.maps.Marker({map, position:{lat:x.lat, lng:x.lng}, draggable:true, title:x.addr,
+      icon: isOrigin ? {path:'M -13,-13 13,-13 13,13 -13,13 z', fillColor:'#10223a', fillOpacity:1, strokeColor:'#fff', strokeWeight:2, labelOrigin:new google.maps.Point(0,0)} : makeIcon(label, color),
+      label:{text:label, color: isOrigin ? '#ffffff' : '#1b0d00', fontWeight:'700', fontSize:'13px'}});
+    m.addListener('dragend', e => { x.lat = e.latLng.lat(); x.lng = e.latLng.lng(); x.approx = false; x.fail = false; save(); render(); });
+    overlays.push(m); pts.push({lat:x.lat, lng:x.lng});
+  };
+  if(S.origin.lat != null) add(S.origin, 'N', '#10223a', true);
+  stops.forEach((s,i) => add(s, String(i+1), s.done ? '#c9d3dd' : '#ff7a1a', false));
+  if(pts.length > 1){
+    const path = S.ret ? [...pts, pts[0]] : pts;
+    overlays.push(new google.maps.Polyline({map, path, strokeColor:'#ff7a1a', strokeOpacity:.85, strokeWeight:4}));
+  }
+  if(pts.length && pts.length !== lastCount){
+    const b = new google.maps.LatLngBounds(); pts.forEach(p => b.extend(p));
+    if(pts.length === 1){ map.setCenter(pts[0]); map.setZoom(15); } else map.fitBounds(b, 40);
+    lastCount = pts.length;
+  }
+}
+
+// ---------- enlaces ----------
+const ll = x => x.lat.toFixed(6) + ',' + x.lng.toFixed(6);
+const gmaps = list => {
+  const [o,...rest] = list, d = rest.pop();
+  let u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + ll(o) + '&destination=' + ll(d);
+  if(rest.length) u += '&waypoints=' + rest.map(ll).join('%7C');
+  return u;
+};
+const waze = x => 'https://waze.com/ul?navigate=yes&ll=' + ll(x);
+
+// ---------- pantalla ----------
+function render(refit){
+  if(refit) lastCount = -1;
+  $('origin').value = S.origin.addr || ''; $('ret').checked = !!S.ret;
+  const o = S.origin.lat != null ? S.origin : null;
+  const ok = S.orders.filter(x => x.lat != null);
+  const fail = [S.origin, ...S.orders].filter(x => x.addr && x.fail);
+  const approx = S.orders.filter(x => x.lat != null && x.approx);
+  const waiting = geocoder && [S.origin, ...S.orders].some(x => x.addr && x.lat == null && !x.fail);
+  $('msgs').innerHTML =
+    (waiting ? `<p class="note">Ubicando direcciones...</p>` : '') +
+    (fail.length ? `<div class="warn">Google no encontró: ${fail.map(b=>'<b>'+esc(b.addr)+'</b>').join(', ')}. Corrige la dirección (agrega el barrio ayuda) y vuelve a agregarla.</div>` : '') +
+    (approx.length ? `<div class="warn">${approx.length===1?'Una parada quedó':approx.length+' paradas quedaron'} con ubicación aproximada. Revisa ${approx.length===1?'su pin':'sus pines'} en el mapa y arrástralos si están mal.</div>` : '');
+  let route=[], kmA=0, kmB=0, stops=[];
+  if(o && ok.length){
+    const pts = [o, ...ok];
+    route = solve(pts, S.ret);
+    kmA = len(pts, [...pts.keys()], S.ret); kmB = len(pts, route, S.ret);
+    stops = route.slice(1).map(i => ok[i-1]);
+  }
+  const mins = km => Math.round(km/18*60 + stops.length*4);
+  $('kmA').textContent = kmA.toFixed(1); $('kmB').textContent = kmB.toFixed(1);
+  const pct = kmA>0 ? Math.round((1-kmB/kmA)*100) : 0;
+  $('sav').textContent = pct + '%';
+  $('savT').textContent = kmA>0 ? `menos recorrido, unos ${Math.max(0,Math.round((kmA-kmB)/18*60))} min ahorrados (ruta: ~${mins(kmB)} min)` : 'menos recorrido';
+  drawMap(stops);
+
+  let legs='';
+  if(o && stops.length){
+    const seq=[o, ...stops]; if(S.ret) seq.push(o);
+    const parts=[]; for(let i=0;i<seq.length-1;i+=10) parts.push(seq.slice(i, i+11));
+    legs = parts.map((p,i)=>`<a class="btn pri" target="_blank" rel="noopener" href="${esc(gmaps(p))}">${parts.length>1?'Tramo '+(i+1)+' en ':'Abrir ruta en '}Google Maps</a>`).join('');
+  }
+  $('legs').innerHTML = legs;
+  $('stops').innerHTML = stops.map((s,i)=>`<li class="stop${s.done?' done':''}">
+    <span class="num">${i+1}</span>
+    <div><div class="who">${esc(s.name||'Pedido')} <span class="tag ${s.pay}">${s.pay==='ce'?'Cobrar '+money(s.val):'Pagado'}</span>${s.approx?' <span class="tag ap">Revisar pin</span>':''}</div><div class="addr">${esc(s.addr)}</div></div>
+    <div class="act"><a class="btn" target="_blank" rel="noopener" href="${esc(waze(s))}">Waze</a>
+    <label class="chk"><input type="checkbox" data-done="${esc(s.id)}" ${s.done?'checked':''} aria-label="Entregado ${esc(s.name||'')}"></label></div></li>`).join('');
+  const ce = S.orders.filter(x=>x.pay==='ce');
+  const cobr = ce.filter(x=>x.done).reduce((a,x)=>a+(+x.val||0),0), pend = ce.filter(x=>!x.done).reduce((a,x)=>a+(+x.val||0),0);
+  const ent = S.orders.filter(x=>x.done).length;
+  $('money').innerHTML = S.orders.length ? `<span>Entregados <b>${ent}/${S.orders.length}</b></span><span>Cobrado <b>${money(cobr)}</b></span><span>Por cobrar <b>${money(pend)}</b></span>` : '';
+  $('list').innerHTML = S.orders.length ? S.orders.map((x,i)=>`<div class="ed"><div><b>${i+1}. ${esc(x.name||'Pedido')}</b> · ${money(x.val)}<div class="addr">${esc(x.addr)}</div></div><button type="button" data-del="${esc(x.id)}" aria-label="Borrar pedido">Borrar</button></div>`).join('')
+    + '<p class="note">El número de la izquierda es el orden en que se anotaron.' + (S.orders.some(x=>/^d\d/.test(x.id))?' Estos pedidos son de ejemplo.':'') + '</p>'
+    : '<p class="note">Todavía no hay pedidos. Agrega el primero arriba.</p>';
+}
+
+const snap = () => JSON.parse(JSON.stringify(S));
+const add = (addr,name,val,pay) => { addr=(addr||'').trim(); if(!addr) return;
+  S.orders.push({id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), addr, name:(name||'').trim(), val:+String(val||'').replace(/\D/g,'')||0, pay:pay||'ce', done:false}); };
+
+$('origin').addEventListener('change', e=>{ S.origin = {addr:e.target.value.trim()}; save(); render(true); geocodeAll(); });
+$('ret').addEventListener('change', e=>{ S.ret=e.target.checked; save(); render(); });
+$('f').addEventListener('submit', e=>{ e.preventDefault(); add($('fa').value,$('fn').value,$('fv').value,$('fp').value); ['fa','fn','fv'].forEach(i=>$(i).value=''); save(); render(); geocodeAll(); $('fa').focus(); });
+$('bulkAdd').onclick = () => { const lines=$('bulk').value.split('\n').map(l=>l.trim()).filter(Boolean); if(!lines.length) return;
+  lines.forEach(l=>{ const [a,n,v]=l.split(';'); add(a,n,v,'ce'); }); $('bulk').value=''; save(); render(); geocodeAll(); };
+document.addEventListener('click', e=>{ const id=e.target.dataset&&e.target.dataset.del; if(!id) return;
+  const prev=snap(); S.orders=S.orders.filter(x=>x.id!==id); save(); render(true); toast('Pedido borrado', prev); });
+document.addEventListener('change', e=>{ const id=e.target.dataset&&e.target.dataset.done; if(!id) return;
+  const x=S.orders.find(x=>x.id===id); if(x){ x.done=e.target.checked; save(); render(); } });
+$('clear').onclick = () => { if(!S.orders.length) return; const prev=snap(); S.orders=[]; save(); render(true); toast('Pedidos borrados', prev); };
+$('demo').onclick = () => { const prev=snap(); S=JSON.parse(JSON.stringify(DEMO)); save(); render(true); geocodeAll(); toast('Ejemplo cargado', prev); };
+$('keySave').onclick = () => { const k=$('key').value.trim(); if(!k) return; ls.set(KEY, k); if(window.google && window.google.maps) location.reload(); else loadMaps(k); };
+$('keyDel').onclick = () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+
+const key = ls.get(KEY);
+if(key) $('key').value = key;
+render();
+loadMaps(key);
+}
+</script>
+</body>
+</html>
